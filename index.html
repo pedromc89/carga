@@ -142,7 +142,7 @@ svg{display:block;width:100%;overflow:visible}
 </head>
 <body>
 <div class="wrap">
-  <div class="eyebrow">Amazfit T-Rex 3 · Apple Saúde · <span style="color:#5FA87C">v12 · peteca</span></div>
+  <div class="eyebrow">Amazfit T-Rex 3 · Apple Saúde · <span style="color:#5FA87C">v13 · peteca auto</span></div>
   <h1>Carga<span style="color:var(--hot)">.</span></h1>
   <p class="sub" id="subtitle">Importe os arquivos do Health Auto Export (métricas + treinos). O app guarda o histórico neste iPhone e acrescenta os dias novos a cada importação.</p>
 
@@ -201,6 +201,8 @@ const MOD = {
   "Caminhada":{nome:"Caminhada",cor:"#6B8299"}, "Natação":{nome:"Natação",cor:C.azul},
   // peteca não existe como tipo no Apple Saúde (vira "Outro"); renomeável no app
   "Peteca":{nome:"Peteca",cor:"#D96BA6"}, "Badminton":{nome:"Peteca",cor:"#D96BA6"},
+  // Apple Saúde genérica a peteca do Zepp como "Outro"/"Other" — tratar como Peteca
+  "Outro":{nome:"Peteca",cor:"#D96BA6"}, "Other":{nome:"Peteca",cor:"#D96BA6"},
 };
 const modNome = t => (MOD[t]?MOD[t].nome:(t||"Outros"));
 const modCor  = t => (MOD[t]?MOD[t].cor:C.ghost);
