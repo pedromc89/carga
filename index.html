@@ -61,6 +61,7 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:500;
 .wd.show{display:block}
 .wd-card{max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 18px}
 .wd-close{float:right;background:var(--panelHi);border:1px solid var(--line);color:var(--text);border-radius:999px;width:34px;height:34px;font-size:18px;cursor:pointer}
+.wd-edit{margin-top:8px;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 11px;font-family:var(--mono);font-size:10px;cursor:pointer}
 .wd-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:10px;margin:14px 0}
 .wd-stat .l{font-family:var(--mono);font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .wd-stat .v{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700}
@@ -141,7 +142,7 @@ svg{display:block;width:100%;overflow:visible}
 </head>
 <body>
 <div class="wrap">
-  <div class="eyebrow">Amazfit T-Rex 3 · Apple Saúde · <span style="color:#5FA87C">v11 · eixo pulso</span></div>
+  <div class="eyebrow">Amazfit T-Rex 3 · Apple Saúde · <span style="color:#5FA87C">v12 · peteca</span></div>
   <h1>Carga<span style="color:var(--hot)">.</span></h1>
   <p class="sub" id="subtitle">Importe os arquivos do Health Auto Export (métricas + treinos). O app guarda o histórico neste iPhone e acrescenta os dias novos a cada importação.</p>
 
@@ -198,6 +199,8 @@ const MOD = {
   "Futebol":{nome:"Futebol",cor:C.verde}, "Ciclismo":{nome:"Bicicleta",cor:C.cool},
   "Bicicleta":{nome:"Bicicleta",cor:C.cool}, "Corrida":{nome:"Corrida",cor:C.roxo},
   "Caminhada":{nome:"Caminhada",cor:"#6B8299"}, "Natação":{nome:"Natação",cor:C.azul},
+  // peteca não existe como tipo no Apple Saúde (vira "Outro"); renomeável no app
+  "Peteca":{nome:"Peteca",cor:"#D96BA6"}, "Badminton":{nome:"Peteca",cor:"#D96BA6"},
 };
 const modNome = t => (MOD[t]?MOD[t].nome:(t||"Outros"));
 const modCor  = t => (MOD[t]?MOD[t].cor:C.ghost);
@@ -602,6 +605,9 @@ function computeAll(store, periodo){
   const diasAll=days.map(d=>({...store.daily[d], dow:dowOf(d), label:fmtDia(d)}));
   const cheiosAll=diasAll.filter(d=>d.kcal!=null);
   const merged=mergeWorkouts(store.workouts);
+  // apelidos de tipo definidos pelo usuário (ex.: "Outro" → "Peteca"), chaveados por início
+  const _labels=(store.config&&store.config.labels)||{};
+  merged.forEach(w=>{ if(_labels[w.start]) w.type=_labels[w.start]; });
   const sonoDaysAll=Object.keys(store.sleep).sort();
   const hrvStore=store.hrv||{};
   const hrvDays=Object.keys(hrvStore).sort();
@@ -791,6 +797,7 @@ function abrirTreino(t){
   let html=`<button class="wd-close" id="wdClose">×</button>
     <h2 style="margin:0 0 2px;font-family:'Space Grotesk',sans-serif;font-size:20px">${t.nome}</h2>
     <div style="font-family:var(--mono);font-size:11px;color:var(--muted)">${dd}</div>
+    <button class="wd-edit" id="wdEdit">✎ corrigir tipo</button>
     <div class="wd-stats">
       <div class="wd-stat"><div class="l">Duração</div><div class="v">${t.min}${unit("min")}</div></div>
       <div class="wd-stat"><div class="l">Energia</div><div class="v">${num(t.kcal)}${unit("kcal")}</div></div>
@@ -817,6 +824,18 @@ function abrirTreino(t){
     });
   }
   document.getElementById("wdClose").onclick=()=>wd.classList.remove("show");
+  document.getElementById("wdEdit").onclick=async()=>{
+    const novo=prompt("Tipo deste treino (ex.: Peteca, Tênis, Futebol):", t.nome);
+    if(novo===null) return;
+    const nome=novo.trim(); if(!nome) return;
+    const store=(await idbGet("store"))||{};
+    store.config=store.config||{}; store.config.labels=store.config.labels||{};
+    store.config.labels[t.start]=nome;
+    await idbSet("store",store); DADOS=store;
+    wd.classList.remove("show");
+    aplicarPeriodo(PERIODO);
+    toast("Treino marcado como "+nome);
+  };
   wd.classList.add("show");
 }
 
