@@ -28,6 +28,10 @@ h1{font-family:'Space Grotesk',sans-serif;font-size:clamp(30px,9vw,46px);
   font-weight:700;letter-spacing:-.03em;line-height:1;margin:6px 0 8px}
 .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.14em;
   text-transform:uppercase;color:var(--muted)}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sharebtn{display:none;flex-shrink:0;background:var(--panel);border:1px solid var(--line);
+  color:var(--text);border-radius:999px;padding:6px 13px;font-family:var(--mono);
+  font-size:11px;cursor:pointer;white-space:nowrap}
 .sub{font-size:13.5px;color:var(--muted);line-height:1.55;margin:0 0 4px;max-width:560px}
 h2{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:500;
   letter-spacing:-.01em;margin:0 0 12px}
@@ -142,7 +146,10 @@ svg{display:block;width:100%;overflow:visible}
 </head>
 <body>
 <div class="wrap">
-  <div class="eyebrow">Amazfit T-Rex 3 · Apple Saúde · <span style="color:#5FA87C">v13 · peteca auto</span></div>
+  <div class="hrow">
+    <div class="eyebrow">Amazfit T-Rex 3 · Apple Saúde · <span style="color:#5FA87C">v14 · compartilhar</span></div>
+    <button id="shareBtn" class="sharebtn">⬆ Compartilhar</button>
+  </div>
   <h1>Carga<span style="color:var(--hot)">.</span></h1>
   <p class="sub" id="subtitle">Importe os arquivos do Health Auto Export (métricas + treinos). O app guarda o histórico neste iPhone e acrescenta os dias novos a cada importação.</p>
 
@@ -845,8 +852,9 @@ function render(){
   const app=document.getElementById("app");
   const empty=document.getElementById("empty");
   const A=STATE;
-  if(!A){empty.classList.remove("hidden");app.innerHTML="";document.getElementById("alertaBox").innerHTML="";return;}
+  if(!A){empty.classList.remove("hidden");app.innerHTML="";document.getElementById("alertaBox").innerHTML="";document.getElementById("shareBtn").style.display="none";return;}
   empty.classList.add("hidden");
+  document.getElementById("shareBtn").style.display="block";
   app.innerHTML="";
 
   // filtro de período
@@ -1105,6 +1113,123 @@ function avisoArmazenamento(){
   if(sub)sub.innerHTML="⚠︎ O navegador bloqueou o armazenamento permanente (comum em Navegação Privada). "+
     "O app funciona, mas <b>não guarda o histórico ao fechar</b>. Use o Safari normal, não privado.";
 }
+
+/* ===================== compartilhar como imagem ===================== */
+// mapa nome-de-exibição -> cor, a partir da tabela MOD
+const CORP={}; Object.values(MOD).forEach(m=>{CORP[m.nome]=m.cor;});
+const corMod=n=>CORP[n]||"#6B8299";
+
+function rrect(x,px,py,w,h,r){x.beginPath();x.moveTo(px+r,py);x.arcTo(px+w,py,px+w,py+h,r);
+  x.arcTo(px+w,py+h,px,py+h,r);x.arcTo(px,py+h,px,py,r);x.arcTo(px,py,px+w,py,r);x.closePath();}
+
+function cartaoCompartilhar(){
+  const A=STATE;
+  const INK="#0E1622",PANEL="#16202F",LINE="#27364B",TEXT="#EAF0F8",MUTED="#8397B4",
+        HOT="#E2603A",MID="#E9B949",VERDE="#5FA87C";
+  const SANS="-apple-system,'Segoe UI',Roboto,sans-serif", MONO="'IBM Plex Mono',ui-monospace,monospace";
+  const mods=A.modNames.slice(0,6);
+  const W=1080, pad=72, barTop=1030, rowH=92;
+  const H=barTop+mods.length*rowH+150;
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  const x=cv.getContext("2d");
+  x.fillStyle=INK; x.fillRect(0,0,W,H);
+  x.textBaseline="alphabetic";
+
+  // período + intervalo de datas
+  const perLabel=(PERIODOS.find(p=>p[0]===PERIODO)||[null,"Tudo"])[1];
+  const d0=A.dias[0]?A.dias[0].label:"", d1=A.dias[A.dias.length-1]?A.dias[A.dias.length-1].label:"";
+
+  // cabeçalho
+  x.fillStyle=MUTED; x.font=`600 22px ${MONO}`;
+  x.fillText("AMAZFIT T-REX 3 · APPLE SAÚDE", pad, pad+22);
+  x.fillStyle=TEXT; x.font=`700 92px ${SANS}`;
+  x.fillText("Carga", pad, pad+120);
+  const cw=x.measureText("Carga").width;
+  x.fillStyle=HOT; x.fillText(".", pad+cw+4, pad+120);
+  x.fillStyle=MUTED; x.font=`500 26px ${MONO}`;
+  x.textAlign="right"; x.fillText(`${perLabel} · ${d0}–${d1}`, W-pad, pad+70); x.textAlign="left";
+
+  // painel de prontidão
+  const py=300, ph=560;
+  x.fillStyle=PANEL; rrect(x,pad,py,W-pad*2,ph,28); x.fill();
+  const R=A.readiness;
+  if(R){
+    const cor = R.faixa==="pronto"?VERDE : R.faixa==="moderado"?MID : HOT;
+    const cx=pad+190, cy=py+ph/2, rad=150, lw=34;
+    x.lineWidth=lw; x.lineCap="round";
+    x.strokeStyle=LINE; x.beginPath(); x.arc(cx,cy,rad,0,Math.PI*2); x.stroke();
+    x.strokeStyle=cor; x.beginPath();
+    x.arc(cx,cy,rad,-Math.PI/2,-Math.PI/2+Math.PI*2*(R.score/100)); x.stroke();
+    x.fillStyle=TEXT; x.font=`700 120px ${SANS}`; x.textAlign="center";
+    x.fillText(R.score, cx, cy+30);
+    x.fillStyle=MUTED; x.font=`500 26px ${MONO}`; x.fillText("de 100", cx, cy+78);
+    x.textAlign="left";
+    // texto à direita
+    const tx=pad+400;
+    x.fillStyle=cor; x.font=`700 54px ${SANS}`;
+    x.fillText(R.faixa==="pronto"?"Pronto":R.faixa==="moderado"?"Moderado":"Priorize recuperação", tx, cy-40);
+    x.fillStyle=MUTED; x.font=`500 30px ${MONO}`;
+    let ly=cy+20;
+    (R.comps||[]).forEach(c=>{ x.fillText(`${c.k}: ${c.v}`, tx, ly); ly+=46; });
+  }
+
+  // linha de stats
+  const sy=940;
+  const stats=[["Energia",num(A.totais.kcal),"kcal"],
+               ["Tempo",(A.totMin/60).toFixed(1),"h"],
+               ["Sessões",String(A.merged.length),""]];
+  stats.forEach((s,i)=>{
+    const sx=pad+i*((W-pad*2)/3);
+    x.fillStyle=MUTED; x.font=`600 24px ${MONO}`; x.fillText(s[0].toUpperCase(), sx, sy-70);
+    x.fillStyle=TEXT; x.font=`700 60px ${SANS}`;
+    x.fillText(s[1], sx, sy-10);
+    const nw=x.measureText(s[1]).width;
+    x.fillStyle=MUTED; x.font=`500 30px ${MONO}`; x.fillText(s[2], sx+nw+10, sy-10);
+  });
+
+  // barras por modalidade
+  x.fillStyle=MUTED; x.font=`600 26px ${MONO}`; x.fillText("CARGA POR MODALIDADE", pad, barTop-10);
+  const maxMin=Math.max(1,...mods.map(n=>A.totMod[n].min));
+  const barX=pad+40, barMaxW=W-pad-40-320;
+  mods.forEach((n,i)=>{
+    const yy=barTop+i*rowH+40;
+    x.fillStyle=corMod(n); x.beginPath(); x.arc(pad+14,yy-8,13,0,Math.PI*2); x.fill();
+    x.fillStyle=TEXT; x.font=`600 34px ${SANS}`; x.fillText(n, pad+44, yy);
+    // barra
+    const bw=Math.max(8,(A.totMod[n].min/maxMin)*barMaxW);
+    x.fillStyle=LINE; rrect(x,barX,yy+14,barMaxW,12,6); x.fill();
+    x.fillStyle=corMod(n); rrect(x,barX,yy+14,bw,12,6); x.fill();
+    x.fillStyle=MUTED; x.font=`500 28px ${MONO}`; x.textAlign="right";
+    x.fillText(`${Math.round(A.totMod[n].min)} min · ${num(Math.round(A.totMod[n].kcal))} kcal`, W-pad, yy);
+    x.textAlign="left";
+  });
+
+  // rodapé
+  const hoje=new Date().toLocaleDateString("pt-BR");
+  x.fillStyle=MUTED; x.font=`500 24px ${MONO}`; x.textAlign="center";
+  x.fillText(`gerado pelo Carga · ${hoje}`, W/2, H-50); x.textAlign="left";
+  return cv;
+}
+
+function compartilhar(){
+  if(!STATE){ toast("Sincronize primeiro"); return; }
+  let cv;
+  try{ cv=cartaoCompartilhar(); }catch(e){ toast("Erro ao gerar imagem"); return; }
+  // tudo síncrono até o share, pra preservar o gesto do usuário no iOS
+  const dataUrl=cv.toDataURL("image/png");
+  const bin=atob(dataUrl.split(",")[1]);
+  const arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+  const file=new File([arr],"carga.png",{type:"image/png"});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({files:[file], title:"Carga", text:"Meu resumo de treino"})
+      .catch(e=>{ if(e&&e.name!=="AbortError") toast("Compartilhamento cancelado"); });
+  }else{
+    const a=document.createElement("a"); a.href=URL.createObjectURL(file);
+    a.download="carga.png"; a.click(); toast("Imagem baixada");
+  }
+}
+document.getElementById("shareBtn").onclick=compartilhar;
 
 document.getElementById("importBtn").onclick=()=>document.getElementById("fileInput").click();
 document.getElementById("fileInput").onchange=async(e)=>{
