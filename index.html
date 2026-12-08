@@ -147,7 +147,7 @@ svg{display:block;width:100%;overflow:visible}
 <body>
 <div class="wrap">
   <div class="hrow">
-    <div class="eyebrow">Amazfit T-Rex 3 · Apple Saúde · <span style="color:#5FA87C">v14 · compartilhar</span></div>
+    <div class="eyebrow">Amazfit T-Rex 3 · Apple Saúde · <span style="color:#5FA87C">v15 · alerta sono</span></div>
     <button id="shareBtn" class="sharebtn">⬆ Compartilhar</button>
   </div>
   <h1>Carga<span style="color:var(--hot)">.</span></h1>
@@ -718,6 +718,13 @@ function computeAll(store, periodo){
   const mediaSono=sono.length?sono.reduce((a,s)=>a+s.h,0)/sono.length:0;
   const sub7=sono.filter(s=>s.h<7).length, sub6=sono.filter(s=>s.h<6).length;
 
+  // detecção de sono sem sincronizar (gap desde a última noite até o dado mais recente)
+  const ultimoSonoDia = sonoDaysAll.length ? sonoDaysAll[sonoDaysAll.length-1] : null;
+  const ultDado = todasDatas.length ? todasDatas[todasDatas.length-1] : null;
+  const diasSemSono = (ultimoSonoDia && ultDado && ultDado>ultimoSonoDia)
+    ? Math.round((Date.parse(ultDado)-Date.parse(ultimoSonoDia))/864e5) : 0;
+  const ultimoSono = ultimoSonoDia ? fmtDia(ultimoSonoDia) : null;
+
   // deriva de FC (pontos da janela; base já veio do histórico completo)
   const drift=driftAll.filter(x=>x.iso>=cutoff);
 
@@ -753,6 +760,7 @@ function computeAll(store, periodo){
 
   return {dias,kcalArr,cheios,merged:mergedWin,dup,totMod,totMin,modNames,weekRows,
     sono,mediaSono,sub7,sub6,drift,ultimo,P1,P2,P3,acr,readiness,readinessSerie,readinessWin,
+    diasSemSono,ultimoSono,
     periodo: periodo||null, treinos, zonasTot, comZona, hrMax, hrMaxAuto,
     totais:{kcal:Math.round(cheios.reduce((a,d)=>a+d.kcal,0)), dias:cheios.length}};
 }
@@ -873,12 +881,18 @@ function render(){
     `${plab} · ${A.cheios.length} dias · ${A.merged.length} treinos · ${A.sono.length} noites. Histórico neste iPhone.`;
 
   // alerta
-  const ab=document.getElementById("alertaBox");ab.innerHTML="";
+  const ab=document.getElementById("alertaBox");let alertas="";
+  if(A.diasSemSono>=2){
+    alertas+=`<div class="alerta"><span class="tag">sono</span><span>
+      O sono não sincroniza há <b>${A.diasSemSono} dias</b>${A.ultimoSono?` (última noite: ${A.ultimoSono})`:""}.
+      Reative a permissão de <b>Análise do Sono</b> do Zepp no Apple Saúde e sincronize o Zepp — ele costuma recuperar as noites.</span></div>`;
+  }
   if(A.ultimo && A.ultimo.desvio>3){
-    ab.innerHTML=`<div class="alerta"><span class="tag">sinal aberto</span><span>
+    alertas+=`<div class="alerta"><span class="tag">sinal aberto</span><span>
       Sua FC de repouso está <b>+${br(A.ultimo.desvio)}% acima da linha de base</b> na média de 7 dias.
       É o padrão de fadiga acumulada — considere uma semana mais leve.</span></div>`;
   }
+  ab.innerHTML=alertas;
 
   // prontidão diária
   if(A.readiness){
@@ -906,7 +920,11 @@ function render(){
       <div class="rd-right">
         <div class="rd-verdict" style="color:${cor}">${verdict}</div>
         <div class="rd-comps">${compsHtml}</div>
-        ${R.parcial&&R.faltam&&R.faltam.length?`<div class="rd-note">parcial — faltam sinais de hoje: ${R.faltam.join(", ")}</div>`:""}
+        ${R.parcial&&R.faltam&&R.faltam.length?`<div class="rd-note">${
+          R.faltam.length===1&&R.faltam[0]==="Sono"
+            ? "Sono indisponível — nota calculada com FC de repouso e HRV (sem penalizar)."
+            : "Parcial — faltam sinais de hoje: "+R.faltam.join(", ")
+        }</div>`:""}
       </div>`;
     rc.appendChild(body);
     // tendência ao longo do tempo (respeita o filtro de período)
